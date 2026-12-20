@@ -1,0 +1,27 @@
+name: Bug report
+description: Report a reproducible problem in Luna Vista.
+body:
+  - type: input
+    id: environment
+    attributes:
+      label: App and device
+      description: Luna Vista version, Android version, device model and home launcher.
+    validations:
+      required: true
+  - type: textarea
+    id: scene
+    attributes:
+      label: Wallpaper settings
+      description: Include the scene, style, weather and effects. For motion issues include the frame rate, Battery Saver setting and number of home screens.
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Where did it occur (editor, preview, picker, home screen or Recents)? Include the expected result and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Logs or screenshots
+      description: Optional. Remove coordinates, personal notifications and other private details before sharing.

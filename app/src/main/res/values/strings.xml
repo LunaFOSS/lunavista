@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">Luna Vista</string>
+    <string name="description">Customize twelve landscapes, from a cherry blossom path to a lighthouse coast, under a sky that changes with the hour.</string>
+    <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#121116</item>
+        <item name="android:colorAccent">#CCB6FF</item>
+    </style>
+</resources>
