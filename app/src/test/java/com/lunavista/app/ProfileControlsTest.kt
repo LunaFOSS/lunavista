@@ -29,6 +29,28 @@ class ProfileControlsTest {
         tap("Save")
     }
 
+    @Test
+    @Config(qualifiers = "en-rUS-w891dp-h411dp-land-xhdpi")
+    fun landscapeKeepsProfileActionsBesideTheScrollingLibrary() {
+        val profiles = SceneKind.entries.map {
+            VistaProfile(it.name, "Saved ${it.label}", VistaSettings(scene = it))
+        }
+        ui.runOnIdle { ProfileStore(ui.activity).save(replacement = ProfileBook(profiles)) }
+        ui.activityRule.scenario.recreate()
+        tap("Profiles")
+
+        val save = ui.onNodeWithText("Save as profile").assertIsDisplayed()
+        val first = ui.onNodeWithText(profiles.first().name).assertIsDisplayed()
+        assertTrue(save.getUnclippedBoundsInRoot().right <= first.getUnclippedBoundsInRoot().left)
+
+        val last = profiles.last()
+        ui.onNode(hasScrollToKeyAction()).performScrollToKey(last.id)
+        save.assertIsDisplayed()
+        ui.onNodeWithText("Schedule").assertIsDisplayed()
+        ui.onNodeWithText(last.name).assertIsDisplayed().performClick()
+        ui.runOnIdle { assertEquals(last.settings, VistaSettings.load(ui.activity)) }
+    }
+
     @Test fun saveApplyRenameUpdateDeleteAndSchedule() {
         ui.onNodeWithText("Bamboo").performScrollTo().performClick()
         ui.onNodeWithText("Winter landscape").performScrollTo().performClick()

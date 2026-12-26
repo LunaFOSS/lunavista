@@ -209,8 +209,9 @@ internal fun settingsTransfer(session: ProfileSession): @Composable () -> Unit {
     }
     return {
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        Row(Modifier.fillMaxWidth()) {
-            TextButton(enabled = !busy, modifier = Modifier.weight(1f), onClick = {
+        val padding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(enabled = !busy, modifier = Modifier.weight(1f), contentPadding = padding, onClick = {
                 wallpaper = true
                 profiles = session.book.profiles.isNotEmpty()
                 export = true
@@ -219,7 +220,7 @@ internal fun settingsTransfer(session: ProfileSession): @Composable () -> Unit {
                 Spacer(Modifier.width(6.dp))
                 Text("Export settings")
             }
-            TextButton(enabled = !busy, modifier = Modifier.weight(1f), onClick = {
+            TextButton(enabled = !busy, modifier = Modifier.weight(1f), contentPadding = padding, onClick = {
                 try { open.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
                 catch (_: ActivityNotFoundException) { error = "The file picker is unavailable." }
             }) {

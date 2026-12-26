@@ -8,7 +8,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -25,6 +28,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.createBitmap
@@ -44,96 +48,186 @@ internal fun ProfileScreen(session: ProfileSession, close: () -> Unit) {
     var schedule by rememberSaveable { mutableStateOf(false) }
     val back = { if (schedule) schedule = false else close() }
     BackHandler { back() }
-    val colors = MaterialTheme.colorScheme
     val book = session.book
-    Column(
-        Modifier.fillMaxSize().background(colors.background).safeDrawingPadding(),
-        horizontalAlignment = Alignment.CenterHorizontally
+    val listState = rememberLazyListState()
+    // Keep document picker callbacks registered even when their row is off screen.
+    val transferButtons = settingsTransfer(session)
+    if (schedule) {
+        SchedulePanel(book, back) { session.apply(replacement = book.copy(schedule = it), applySchedule = true) }
+        return
+    }
+
+    val context = LocalContext.current
+    val current = session.editor.current
+    var source by remember { mutableStateOf(current) }
+    var action by rememberSaveable { mutableStateOf<ProfileAction?>(null) }
+    var target by rememberSaveable { mutableStateOf<String?>(null) }
+    ProfilePage(
+        title = "Profiles",
+        back = back,
+        listState = listState,
+        section = "Saved profiles",
+        hint = if (book.profiles.isEmpty()) null else "Edits stay separate until you update the profile.",
+        controls = { compact ->
+            ProfileControls(current, book, compact, save = {
+                source = current
+                target = null
+                action = ProfileAction.NEW
+            }, openSchedule = { schedule = true }, transferButtons = transferButtons)
+        }
     ) {
+        if (book.profiles.isEmpty()) item { EmptyProfiles() }
+        items(book.profiles, key = { it.id }) { profile ->
+            ProfileRow(profile, current == profile.settings, use = {
+                session.apply(profile.settings)
+                Toast.makeText(context, "Applied ${profile.name}", Toast.LENGTH_SHORT).show()
+                close()
+            }) { source = current; target = profile.id; action = it }
+        }
+    }
+    val selected = book.profiles.firstOrNull { it.id == target }
+    action?.let { mode ->
+        if (mode == ProfileAction.NEW || selected != null) {
+            ProfileDialog(mode, book, selected, source, dismiss = { action = null }) {
+                session.apply(replacement = it)
+                action = null
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ProfilePage(
+    title: String,
+    back: () -> Unit,
+    section: String?,
+    hint: String? = null,
+    listState: LazyListState = rememberLazyListState(),
+    controls: @Composable (compact: Boolean) -> Unit,
+    content: LazyListScope.() -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    BoxWithConstraints(
+        Modifier.fillMaxSize().background(colors.background).safeDrawingPadding(),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        // Keep room for the thumbnail and actions as the text column grows with font size.
+        val fontScale = LocalDensity.current.fontScale
+        val minPane = 180.dp + 120.dp * fontScale
+        val wide = section != null && maxWidth > maxHeight && maxWidth >= minPane * 2
+        val compact = maxHeight < 360.dp * fontScale
+        Column(Modifier.widthIn(max = if (wide) 1120.dp else 560.dp).fillMaxSize()) {
+            Row(Modifier.fillMaxWidth().padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = back) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
+                    Text(title, style = MaterialTheme.typography.titleLarge)
+                }
+                if (wide) {
+                    SectionHeading(section, hint, Modifier.weight(1f).padding(start = 14.dp, end = 10.dp))
+                }
+            }
+            Row(
+                Modifier.fillMaxSize().padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                if (wide) {
+                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) {
+                        controls(compact)
+                    }
+                }
+                LazyColumn(Modifier.weight(1f), state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
+                    if (!wide) {
+                        item {
+                            controls(false)
+                            if (section != null) {
+                                SectionHeading(section, hint, Modifier.padding(
+                                    start = 6.dp, top = 22.dp, bottom = if (hint != null) 14.dp else 10.dp
+                                ))
+                            }
+                        }
+                    }
+                    content()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionHeading(title: String, hint: String?, modifier: Modifier) {
+    Column(modifier) {
+        Text(title, style = MaterialTheme.typography.titleMedium)
+        if (hint != null) Text(hint, Modifier.padding(top = 4.dp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable
+private fun EmptyProfiles() {
+    val colors = MaterialTheme.colorScheme
+    Group {
+        Column(Modifier.fillMaxWidth().padding(vertical = 30.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(Icons.Rounded.Bookmarks, null, Modifier.size(32.dp), tint = colors.primary)
+            Text("No saved profiles yet.", Modifier.padding(top = 8.dp),
+                style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun ProfileControls(
+    current: VistaSettings,
+    book: ProfileBook,
+    compact: Boolean,
+    save: () -> Unit,
+    openSchedule: () -> Unit,
+    transferButtons: @Composable () -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    val canSave = book.profiles.size < PROFILE_LIMIT
+    val actions: @Composable () -> Unit = {
         Row(
-            Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(6.dp),
+            Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = openSchedule)
+                .heightIn(min = 48.dp).padding(vertical = if (compact) 2.dp else 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = back) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
-            Text(if (schedule) "Schedule" else "Profiles", style = MaterialTheme.typography.titleLarge)
+            Icon(Icons.Rounded.Schedule, null, tint = colors.primary)
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                Text("Schedule")
+                val status = when {
+                    !book.schedule.enabled -> "Off"
+                    book.schedule.dailyRandom -> "On · Daily shuffle"
+                    else -> "On · Weekly"
+                }
+                Text(status, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+            }
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null)
         }
-        val body = Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(horizontal = 16.dp)
-        val listState = androidx.compose.foundation.lazy.rememberLazyListState()
-        // Keep document picker callbacks registered even when their row is off screen.
-        val transferButtons = settingsTransfer(session)
-        if (schedule) {
-            Column(body.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-                SchedulePanel(book) { session.apply(replacement = book.copy(schedule = it), applySchedule = true) }
-            }
-        } else {
-            val context = LocalContext.current
-            val current = session.editor.current
-            var source by remember { mutableStateOf(current) }
-            var action by rememberSaveable { mutableStateOf<ProfileAction?>(null) }
-            var target by rememberSaveable { mutableStateOf<String?>(null) }
-            LazyColumn(body, state = listState, contentPadding = PaddingValues(bottom = 28.dp)) {
-                item {
-                    Group {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Snapshot(current)
-                            Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                                Text("Current wallpaper", style = MaterialTheme.typography.titleMedium)
-                                Text(current.description, style = MaterialTheme.typography.bodyMedium,
-                                    color = colors.onSurfaceVariant)
-                            }
-                        }
-                        Spacer(Modifier.height(12.dp))
-                        Button(onClick = { source = current; target = null; action = ProfileAction.NEW },
-                            enabled = book.profiles.size < PROFILE_LIMIT, modifier = Modifier.fillMaxWidth()) {
-                            Icon(Icons.Rounded.Add, null, Modifier.size(20.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(if (book.profiles.size < PROFILE_LIMIT) "Save as profile" else "Profile limit reached")
-                        }
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    Group {
-                        Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { schedule = true }
-                            .padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.Schedule, null, tint = colors.primary)
-                            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                                Text("Schedule")
-                                val status = when {
-                                    !book.schedule.enabled -> "Off"
-                                    book.schedule.dailyRandom -> "On · Daily shuffle"
-                                    else -> "On · Weekly"
-                                }
-                                Text(status, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                            }
-                            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null)
-                        }
-                        HorizontalDivider(Modifier.padding(top = 6.dp, bottom = 4.dp))
-                        transferButtons()
-                    }
-                    Text("Saved profiles", Modifier.padding(start = 6.dp, top = 22.dp),
-                        style = MaterialTheme.typography.titleMedium)
-                    Text(if (book.profiles.isEmpty()) "No saved profiles yet."
-                        else "Edits stay separate until you update the profile.",
-                        Modifier.padding(start = 6.dp, top = 4.dp, bottom = 6.dp),
-                        color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                }
-                items(book.profiles, key = { it.id }) { profile ->
-                    ProfileRow(profile, current == profile.settings, use = {
-                        session.apply(profile.settings)
-                        Toast.makeText(context, "Applied ${profile.name}", Toast.LENGTH_SHORT).show()
-                        close()
-                    }) { source = current; target = profile.id; action = it }
-                }
-            }
-            val selected = book.profiles.firstOrNull { it.id == target }
-            action?.let { mode ->
-                if (mode == ProfileAction.NEW || selected != null) {
-                    ProfileDialog(mode, book, selected, source, dismiss = { action = null }) {
-                        session.apply(replacement = it)
-                        action = null
-                    }
-                }
+        HorizontalDivider(if (compact) Modifier else Modifier.padding(top = 6.dp, bottom = 4.dp))
+        transferButtons()
+    }
+    Group {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Snapshot(current)
+            Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                Text("Current wallpaper", style = MaterialTheme.typography.titleMedium)
+                Text(current.description, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
             }
         }
+        Spacer(Modifier.height(if (compact) 6.dp else 12.dp))
+        Button(onClick = save, enabled = canSave, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Rounded.Add, null, Modifier.size(20.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(if (canSave) "Save as profile" else "Profile limit reached")
+        }
+        if (compact) {
+            Spacer(Modifier.height(4.dp))
+            actions()
+        }
+    }
+    if (!compact) {
+        Spacer(Modifier.height(12.dp))
+        Group { actions() }
     }
 }
 
@@ -158,7 +252,7 @@ private fun Snapshot(settings: VistaSettings) {
 private fun ProfileRow(profile: VistaProfile, current: Boolean, use: () -> Unit, select: (ProfileAction) -> Unit) {
     val colors = MaterialTheme.colorScheme
     var menu by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(20.dp))
+    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(20.dp))
         .background(colors.surface).clickable(role = Role.Button, onClickLabel = "Apply profile", onClick = use)
         .padding(start = 12.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {

@@ -32,7 +32,12 @@ internal val VistaColors = darkColorScheme(
 )
 
 @Composable
-internal fun Group(title: String? = null, badge: String? = null, content: @Composable ColumnScope.() -> Unit) {
+internal fun Group(
+    title: String? = null,
+    badge: String? = null,
+    cache: Boolean = title != null,
+    content: @Composable ColumnScope.() -> Unit
+) {
     if (title != null) {
         Row(
             Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, top = 22.dp, bottom = 10.dp),
@@ -52,7 +57,7 @@ internal fun Group(title: String? = null, badge: String? = null, content: @Compo
     // and tall expanded cards that would need oversized offscreen buffers.
     Column(
         Modifier.fillMaxWidth().graphicsLayer {
-            compositingStrategy = if (title != null && size.height <= 4096f)
+            compositingStrategy = if (cache && size.height <= 4096f)
                 CompositingStrategy.Offscreen else CompositingStrategy.Auto
         }
             .background(VistaColors.surface, RoundedCornerShape(24.dp))

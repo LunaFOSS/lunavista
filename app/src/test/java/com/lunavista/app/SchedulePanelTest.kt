@@ -3,15 +3,10 @@ package com.lunavista.app
 import android.app.TimePickerDialog
 import android.content.DialogInterface
 import androidx.activity.ComponentActivity
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.unit.dp
 import java.time.DayOfWeek
 import org.junit.Assert.*
 import org.junit.Rule
@@ -38,12 +33,8 @@ class SchedulePanelTest {
     private fun show() {
         ui.setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
-                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    Column(Modifier.widthIn(max = 560.dp).verticalScroll(rememberScrollState()).padding(16.dp)) {
-                        SchedulePanel(book) { next ->
-                            book = book.copy(schedule = next).also { it.validate() }
-                        }
-                    }
+                SchedulePanel(book, back = {}) { next ->
+                    book = book.copy(schedule = next).also { it.validate() }
                 }
             }
         }
@@ -116,6 +107,9 @@ class SchedulePanelTest {
     @Config(qualifiers = "en-rUS-w780dp-h380dp-land-xhdpi")
     fun dailyShuffleKeepsItsTimeAndDoesNotReplaceWeeklyRules() {
         show()
+        val toggle = ui.onNodeWithText("Use schedule").getUnclippedBoundsInRoot()
+        val add = ui.onNodeWithText("Add change").assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue(toggle.right <= add.left)
         ui.onNodeWithText("Daily shuffle").performScrollTo().performClick().assertIsSelected()
         chooseTime(17, 45)
         ui.onNodeWithText("Use schedule").performScrollTo().performClick().assertIsOn()

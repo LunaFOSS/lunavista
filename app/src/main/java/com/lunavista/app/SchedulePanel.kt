@@ -42,101 +42,37 @@ private fun Set<DayOfWeek>.summary() = when {
 }
 
 @Composable
-internal fun SchedulePanel(book: ProfileBook, update: (ProfileSchedule) -> Unit) {
+internal fun SchedulePanel(book: ProfileBook, back: () -> Unit, update: (ProfileSchedule) -> Unit) {
     val schedule = book.schedule
     val rules = schedule.rules
     val profiles = book.profiles
-    val ready = profiles.isNotEmpty() && (schedule.dailyRandom || rules.isNotEmpty())
     val colors = MaterialTheme.colorScheme
     val use24h = DateFormat.is24HourFormat(LocalContext.current)
     val format = remember(use24h) { clockFormat(use24h) }
     var editing by rememberSaveable { mutableStateOf<Int?>(null) }
     var deleting by rememberSaveable { mutableStateOf<Int?>(null) }
 
-    Group {
-        val hint = when {
-            profiles.isEmpty() -> "Save a profile to schedule changes."
-            !ready -> "Add a weekly change or choose Daily shuffle."
-            !schedule.enabled -> "Turning this on applies the scheduled profile now."
-            else -> {
-                val now = rememberMinute()
-                val slot = remember(book, now) { book.occurrence(now) }
-                slot?.let { "Scheduled now · ${it.profile.name}" } ?: "Following local time"
-            }
-        }
-        val canToggle = ready || schedule.enabled
-        Row(
-            Modifier.fillMaxWidth().toggleable(schedule.enabled, enabled = canToggle, role = Role.Switch) {
-                update(schedule.copy(enabled = it))
-            }.heightIn(min = 56.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(Icons.Rounded.CalendarMonth, null, tint = colors.primary)
-            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                Text("Use schedule", style = MaterialTheme.typography.titleMedium)
-                Text(hint, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-            }
-            Switch(checked = schedule.enabled, onCheckedChange = null, enabled = canToggle)
-        }
-        if (profiles.isNotEmpty()) {
-            ScheduleModes(schedule.dailyRandom) { daily ->
-                // Opening an empty weekly plan must not interrupt a running shuffle.
-                if (!daily && schedule.enabled && rules.isEmpty()) editing = rules.size
-                else if (schedule.dailyRandom != daily) update(schedule.copy(dailyRandom = daily))
-            }
-            Text("Times are local. Manual edits last until the next scheduled change.",
-                style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-        }
+    val section = when {
+        profiles.isEmpty() -> null
+        schedule.dailyRandom -> "Daily change"
+        else -> "Weekly changes"
     }
-    if (profiles.isEmpty()) return
-
-    if (schedule.dailyRandom) {
-        Group("Daily change") {
-            ChangeTime(schedule.dailyMinute, format, use24h) { update(schedule.copy(dailyMinute = it)) }
-            Text(
-                if (profiles.size == 1) "Save another profile for variety."
-                else "Each profile appears once per shuffle.",
-                style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant
-            )
-        }
-    } else {
-        Group("Weekly changes") {
-            val chronological = remember(rules) { rules.indices.sortedBy { rules[it].minute } }
-            for (index in chronological) {
-                val rule = rules[index]
-                val name = profiles.find { it.id == rule.profileId }?.name ?: "Random profile"
-                val time = format.time(rule.minute)
-                val days = rule.days.summary()
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Row(
-                        Modifier.weight(1f).clickable(role = Role.Button) { editing = index }
-                            .padding(vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(Modifier.weight(1f).padding(end = 8.dp)) {
-                            Text(time, style = MaterialTheme.typography.titleLarge, color = colors.primary)
-                            Text(name, style = MaterialTheme.typography.titleSmall)
-                            Text(days, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                        }
-                        Icon(Icons.Rounded.Edit, "Edit change for $name, $days at $time",
-                            Modifier.size(19.dp), tint = colors.primary)
-                    }
-                    IconButton(onClick = { deleting = index }) {
-                        Icon(Icons.Rounded.DeleteOutline, "Delete change for $name, $days at $time",
-                            tint = colors.onSurfaceVariant)
-                    }
-                }
-                HorizontalDivider()
-            }
-            if (rules.size < SCHEDULE_LIMIT) {
-                FilledTonalButton(onClick = { editing = rules.size },
-                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
-                    Icon(Icons.Rounded.Add, null, Modifier.size(20.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Add change")
+    ProfilePage(title = "Schedule", back = back, section = section, controls = {
+        ScheduleControls(book, update, addChange = { editing = rules.size })
+    }) {
+        if (profiles.isEmpty()) return@ProfilePage
+        item {
+            if (schedule.dailyRandom) {
+                Group(cache = true) {
+                    ChangeTime(schedule.dailyMinute, format, use24h) { update(schedule.copy(dailyMinute = it)) }
+                    Text(
+                        if (profiles.size == 1) "Save another profile for variety."
+                        else "Each profile appears once per shuffle.",
+                        style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant
+                    )
                 }
             } else {
-                Text("You have $SCHEDULE_LIMIT changes. Delete one to add another.", Modifier.padding(top = 10.dp))
+                WeeklyChanges(book, format, edit = { editing = it }, delete = { deleting = it })
             }
         }
     }
@@ -170,6 +106,96 @@ internal fun SchedulePanel(book: ProfileBook, update: (ProfileSchedule) -> Unit)
                 }) { Text("Delete", color = colors.error) }
             }
         )
+    }
+}
+
+@Composable
+private fun ScheduleControls(book: ProfileBook, update: (ProfileSchedule) -> Unit, addChange: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val schedule = book.schedule
+    val rules = schedule.rules
+    val profiles = book.profiles
+    val ready = profiles.isNotEmpty() && (schedule.dailyRandom || rules.isNotEmpty())
+    Group {
+        val hint = when {
+            profiles.isEmpty() -> "Save a profile to schedule changes."
+            !ready -> "Add a weekly change or choose Daily shuffle."
+            !schedule.enabled -> "Turning this on applies the scheduled profile now."
+            else -> {
+                val now = rememberMinute()
+                val slot = remember(book, now) { book.occurrence(now) }
+                slot?.let { "Scheduled now · ${it.profile.name}" } ?: "Following local time"
+            }
+        }
+        val canToggle = ready || schedule.enabled
+        Row(
+            Modifier.fillMaxWidth().toggleable(schedule.enabled, enabled = canToggle, role = Role.Switch) {
+                update(schedule.copy(enabled = it))
+            }.heightIn(min = 56.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(Icons.Rounded.CalendarMonth, null, tint = colors.primary)
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                Text("Use schedule", style = MaterialTheme.typography.titleMedium)
+                Text(hint, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+            }
+            Switch(checked = schedule.enabled, onCheckedChange = null, enabled = canToggle)
+        }
+        if (profiles.isNotEmpty()) {
+            ScheduleModes(schedule.dailyRandom) { daily ->
+                // Opening an empty weekly plan must not interrupt a running shuffle.
+                if (!daily && schedule.enabled && rules.isEmpty()) addChange()
+                else if (schedule.dailyRandom != daily) update(schedule.copy(dailyRandom = daily))
+            }
+            Text("Times are local. Manual edits last until the next scheduled change.",
+                style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun WeeklyChanges(book: ProfileBook, format: DateTimeFormatter, edit: (Int) -> Unit, delete: (Int) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val rules = book.schedule.rules
+    val profiles = book.profiles
+    Group(cache = true) {
+        val chronological = remember(rules) { rules.indices.sortedBy { rules[it].minute } }
+        for (index in chronological) {
+            val rule = rules[index]
+            val name = profiles.find { it.id == rule.profileId }?.name ?: "Random profile"
+            val time = format.time(rule.minute)
+            val days = rule.days.summary()
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.weight(1f).clickable(role = Role.Button) { edit(index) }
+                        .padding(vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text(time, style = MaterialTheme.typography.titleLarge, color = colors.primary)
+                        Text(name, style = MaterialTheme.typography.titleSmall)
+                        Text(days, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                    }
+                    Icon(Icons.Rounded.Edit, "Edit change for $name, $days at $time",
+                        Modifier.size(19.dp), tint = colors.primary)
+                }
+                IconButton(onClick = { delete(index) }) {
+                    Icon(Icons.Rounded.DeleteOutline, "Delete change for $name, $days at $time",
+                        tint = colors.onSurfaceVariant)
+                }
+            }
+            HorizontalDivider()
+        }
+        if (rules.size < SCHEDULE_LIMIT) {
+            FilledTonalButton(onClick = { edit(rules.size) },
+                modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
+                Icon(Icons.Rounded.Add, null, Modifier.size(20.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Add change")
+            }
+        } else {
+            Text("You have $SCHEDULE_LIMIT changes. Delete one to add another.", Modifier.padding(top = 10.dp))
+        }
     }
 }
 
