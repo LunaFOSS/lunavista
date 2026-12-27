@@ -20,3 +20,15 @@ keystore.properties
 signing.properties
 /dist/
 .DS_Store
+
+# Local signing material and generated files
+*.base64
+*.pkcs12
+*.bks
+*.private
+key.properties
+*.apk
+*.aab
+*.apks
+*.idsig
+__pycache__/

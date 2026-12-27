@@ -1,0 +1,10 @@
+{
+  "package": "com.lunavista.app",
+  "permissions": {
+    "android.permission.ACCESS_BACKGROUND_LOCATION": null,
+    "android.permission.ACCESS_COARSE_LOCATION": null,
+    "android.permission.ACCESS_FINE_LOCATION": null,
+    "android.permission.INTERNET": null,
+    "com.lunavista.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION": null
+  }
+}

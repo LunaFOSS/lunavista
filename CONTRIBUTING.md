@@ -81,6 +81,8 @@ gh secret list --repo LunaFOSS/lunavista
 
 Base64 is an encoding. Keep it as private as the keystore. `LUNA_KEYSTORE_FILE` is a local file path and the signing job supplies its own temporary path. See [GitHub Actions secrets](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets).
 
+Optionally set the Actions repository variable `LUNA_CERT_SHA256` to the independently recorded SHA-256 fingerprint of this app’s signing certificate. Use hex digits with or without colons. When set, the job stops before signing if the certificate differs.
+
 ### Preparing a draft
 
 1. Choose the version in `app/build.gradle.kts`. Increase `versionCode` and use a three-part `versionName`, optionally followed by a prerelease suffix such as `-rc.1`.
@@ -107,3 +109,18 @@ Replace the generated notes with a concise description of user-visible changes, 
 ## Licensing
 
 Contributions are under [GPL-3.0-only](LICENSE). Preserve third-party licenses and update the [dependency inventory](THIRD_PARTY_NOTICES.md) when changing dependencies. For a distributed APK, provide clear access to its matching corresponding source, including the build scripts and required dependency sources. Review the tagged source and [GNU GPL section 6](https://www.gnu.org/licenses/gpl-3.0.html#section6) before publishing.
+
+<!-- luna-tools begin -->
+## Shared maintenance
+
+This checkout builds independently. You can propose changes here without a second checkout.
+The LunaFOSS maintainers sync the Gradle and Robolectric CI helpers, their download tests,
+the APK checker and the Dependabot configuration from `luna-tools`. Run
+`bash .github/scripts/test-ci.sh` after editing the scripts.
+
+When updating dependencies, review licenses, notices and the final APK permissions.
+After building the unsigned release with `ANDROID_HOME` set, run
+`python3 .github/scripts/check-apk.py app/build/outputs/apk/release/app-release-unsigned.apk`.
+Explain any permission change in the pull request and update `.github/apk-policy.json`
+only after verifying why the installed app needs it.
+<!-- luna-tools end -->
