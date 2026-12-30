@@ -76,7 +76,7 @@ internal class SeasonalEffects {
                         val y = 7f * sin(.83f * t)
                         drawHeart(c, drift - 12f, y, 1.55f, -11f, mix(0xd33e6c, 0xff7396, night))
                         drawHeart(c, drift + 12f, y - 10f + 4f * sin(t), 1.05f, 12f, mix(0xf46888, 0xffb3bb, night))
-                    } else ornaments.draw(c, event, t, -111f / scale)
+                    } else ornaments.draw(c, event, t, -111f / scale, cache)
                 }
             }
         }

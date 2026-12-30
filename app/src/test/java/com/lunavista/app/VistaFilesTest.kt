@@ -18,8 +18,8 @@ class VistaFilesTest {
             autoTime = false, minutes = 1439, shareDynamicColors = false, colorThreshold = 50,
             staticColor = 0xff0035ab.toInt(), wind = .53f, clouds = 1f, rain = .48f, snow = .73f,
             fog = .012345678f, occasion = Occasion.FIREWORKS, seed = Int.MAX_VALUE,
-            specialDays = SpecialDays(mapOf(SpecialDay.LUNAR_NEW_YEAR to Occasion.KITE),
-                mapOf(MonthDay.of(2, 29) to Occasion.LIGHTS)),
+            specialDays = SpecialDays(mapOf(SpecialDay.LUNAR_NEW_YEAR to Occasion.KITE,
+                SpecialDay.HANUKKAH to Occasion.HANUKKIAH), mapOf(MonthDay.of(2, 29) to Occasion.DOVE)),
             nearbyTrees = false, distantTrees = false, tilt = true, autoScroll = true,
             animationMode = AnimationMode.ECO, winterBamboo = true)
         for (kind in SceneKind.entries) {

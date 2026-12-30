@@ -43,8 +43,22 @@ private val skyChoices = Occasion.entries.map { effect ->
         Occasion.KITE -> Icons.Rounded.Diamond
         Occasion.LIGHTS -> Icons.Rounded.Lightbulb
         Occasion.BLOSSOM -> Icons.Rounded.LocalFlorist
+        Occasion.HANUKKIAH -> HolidayIcons.hanukkiah
+        Occasion.KINARA -> HolidayIcons.kinara
+        Occasion.FANOUS -> HolidayIcons.fanous
+        Occasion.STAR_LIGHTS -> Icons.Rounded.Stars
+        Occasion.EARTH -> Icons.Rounded.Public
+        Occasion.KOINOBORI -> HolidayIcons.koinobori
+        Occasion.TWIN_STARS -> Icons.Rounded.AutoAwesome
+        Occasion.DOVE -> HolidayIcons.dove
+        Occasion.MARIGOLDS -> Icons.Rounded.FilterVintage
+        Occasion.MOON_RABBIT -> Icons.Rounded.CrueltyFree
+        Occasion.APPLE -> HolidayIcons.apple
+        Occasion.MATZAH -> Icons.Rounded.Grain
     }
 }
+
+private val basicChoices = skyChoices.take(Occasion.HANUKKIAH.ordinal)
 
 private val monthAndDay = DateTimeFormatter.ofPattern("MMMM d", Locale.US)
 private val fullDate = DateTimeFormatter.ofPattern("MMMM d, uuuu", Locale.US)
@@ -53,9 +67,21 @@ private val fullDate = DateTimeFormatter.ofPattern("MMMM d, uuuu", Locale.US)
 internal fun SkyPanel(s: VistaSettings, update: (VistaSettings) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     val days = s.specialDays
+    val extraSelected = s.occasion.ordinal >= basicChoices.size
+    var expanded by rememberSaveable { mutableStateOf(extraSelected) }
     val count = days.celebrations.size + days.personal.size
     Group("Special days") {
-        Choices(skyChoices, s.occasion.ordinal, columns = 4) { update(s.copy(occasion = Occasion.entries[it])) }
+        Choices(if (expanded) skyChoices else basicChoices, s.occasion.ordinal, columns = 4) {
+            update(s.copy(occasion = Occasion.entries[it]))
+        }
+        TextButton(onClick = { expanded = !expanded }, modifier = Modifier.fillMaxWidth()) {
+            Text(when {
+                expanded -> "Fewer effects"
+                extraSelected -> s.occasion.label
+                else -> "More effects"
+            })
+            Icon(if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null)
+        }
         HorizontalDivider(Modifier.padding(top = 12.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             val caption = when (s.occasion) {
@@ -88,6 +114,19 @@ private fun CalendarDialog(days: SpecialDays, dismiss: () -> Unit, update: (Spec
     val upcoming by produceState(initialValue = emptyList<Pair<SpecialDay, LocalDate>>(), today) {
         value = withContext(Dispatchers.Default) {
             SpecialDay.entries.map { it to it.nextDate(today) }.sortedBy { it.second }
+        }
+    }
+    val overlapNotes = remember(upcoming, days) {
+        val first = mutableMapOf<LocalDate, SpecialDay>()
+        buildMap {
+            for ((day, date) in upcoming) {
+                if (day !in days.celebrations) continue
+                val other = first.putIfAbsent(date, day)
+                when {
+                    MonthDay.from(date) in days.personal -> put(day, "Your date takes priority")
+                    other != null -> put(day, "${other.label} takes priority")
+                }
+            }
         }
     }
     val personal = remember(days.personal) { days.personal.keys.sorted() }
@@ -138,6 +177,11 @@ private fun CalendarDialog(days: SpecialDays, dismiss: () -> Unit, update: (Spec
                                 Text("Defaults")
                             }
                         }
+                        if (days.celebrations.any { (day, effect) -> effect != day.effect }) {
+                            TextButton(onClick = {
+                                update(days.copy(celebrations = days.celebrations.keys.associateWith { it.effect }))
+                            }) { Text("Reset effects for selected dates") }
+                        }
                     }
                     items(upcoming, key = { it.first.name }) { (day, date) ->
                         val selected = days.celebrations[day]
@@ -157,9 +201,10 @@ private fun CalendarDialog(days: SpecialDays, dismiss: () -> Unit, update: (Spec
                                 Column(Modifier.padding(start = 10.dp)) {
                                     Text(day.label, style = MaterialTheme.typography.bodyMedium)
                                     Hint(date.format(fullDate))
+                                    overlapNotes[day]?.let { Hint(it) }
                                 }
                             }
-                            EffectPicker(day.label, effect, enabled = selected != null) { set(it) }
+                            EffectPicker(day.label, effect, enabled = selected != null, suggested = day.effect) { set(it) }
                         }
                     }
                 }
@@ -178,7 +223,8 @@ private fun Hint(text: String) {
 }
 
 @Composable
-private fun EffectPicker(label: String, effect: Occasion, enabled: Boolean = true, choose: (Occasion) -> Unit) {
+private fun EffectPicker(label: String, effect: Occasion, enabled: Boolean = true,
+                         suggested: Occasion? = null, choose: (Occasion) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         TextButton(onClick = { open = true }, enabled = enabled, modifier = Modifier.semantics {
@@ -188,14 +234,17 @@ private fun EffectPicker(label: String, effect: Occasion, enabled: Boolean = tru
             Icon(Icons.Rounded.ArrowDropDown, null, Modifier.size(18.dp))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            for (item in Occasion.entries) {
-                if (!item.isEffect) continue
+            val options = remember(suggested) {
+                Occasion.entries.filter { it.isEffect }.sortedByDescending { it == suggested }
+            }
+            for (item in options) {
                 DropdownMenuItem(
-                    text = { Text(item.label) },
+                    text = { Text(if (item == suggested) "${item.label} (default)" else item.label) },
                     leadingIcon = { Icon(skyChoices[item.ordinal].second, null) },
                     trailingIcon = { if (effect == item) Icon(Icons.Rounded.Check, null) },
                     onClick = { choose(item); open = false }
                 )
+                if (item == suggested) HorizontalDivider()
             }
         }
     }

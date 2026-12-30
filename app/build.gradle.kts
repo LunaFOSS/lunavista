@@ -25,8 +25,8 @@ android {
         applicationId = "com.lunavista.app"
         minSdk = 28
         targetSdk = 37
-        versionCode = 21
-        versionName = "1.1.0"
+        versionCode = 22
+        versionName = "1.2.0"
     }
     buildFeatures { compose = true }
     compileOptions {

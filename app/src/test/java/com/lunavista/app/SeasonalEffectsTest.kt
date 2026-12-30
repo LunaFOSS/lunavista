@@ -71,6 +71,14 @@ class SeasonalEffectsTest {
         }
     }
 
+    @Test fun overlappingCelebrationsUseCalendarOrderUntilTheFirstIsUnchecked() {
+        val date = LocalDate.of(2027, 12, 25)
+        val days = SpecialDays(listOf(SpecialDay.HANUKKAH, SpecialDay.CHRISTMAS).associateWith { it.effect })
+        assertEquals(Occasion.STAR, days.effectOn(date))
+        val single = days.copy(celebrations = days.celebrations - SpecialDay.CHRISTMAS)
+        assertEquals(Occasion.HANUKKIAH, single.effectOn(date))
+    }
+
     @Test fun christmasStarKeepsItsDistanceFromTheMoonAcrossThePanorama() {
         val scene = VistaScene()
         val base = VistaSettings(clouds = 0f)
@@ -108,20 +116,25 @@ class SeasonalEffectsTest {
         val effects = SeasonalEffects()
         for (width in listOf(450, 2100)) {
             for (light in listOf(Daylight.at(720f), Daylight.at(0f))) {
+                val cache = SpriteCache().apply {
+                    begin(VistaSettings(), 2.4f, width.toFloat(), scrubbing = false, accelerated = width == 450)
+                }
                 fun frame(event: Occasion, seconds: Float): Bitmap {
                     val bitmap = Bitmap.createBitmap(width, 300, Bitmap.Config.ARGB_8888)
                     val canvas = Canvas(bitmap)
                     val count = canvas.saveCount
-                    effects.draw(canvas, event, width.toFloat(), seconds, light)
+                    effects.draw(canvas, event, width.toFloat(), seconds, light, cache)
                     assertEquals(count, canvas.saveCount)
                     return bitmap
                 }
                 val clear = frame(Occasion.NONE, 0f)
                 for (effect in animated) {
                     val first = frame(effect, 0f)
+                    val allocated = cache.pixels
                     assertFalse(effect.name, first.sameAs(clear))
                     assertFalse(effect.name, first.sameAs(frame(effect, .85f)))
                     assertTrue(effect.name, first.sameAs(frame(effect, 0f)))
+                    assertEquals(effect.name, allocated, cache.pixels)
                 }
             }
         }

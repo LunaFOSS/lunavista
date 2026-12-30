@@ -400,13 +400,23 @@ class ControlsTest {
         ui.onNodeWithText("Fine-tune weather").performScrollTo().performClick()
         ui.onNodeWithContentDescription("Snow").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(.7f) }
         ui.onNodeWithText("Dates").performScrollTo()
-        ui.onNodeWithText("Star").assertIsDisplayed().performClick().assertIsSelected()
+        ui.onNodeWithText("Star").performScrollTo().performClick().assertIsSelected()
+        ui.onNodeWithText("More effects").performScrollTo().performClick()
+        ui.onNodeWithText("Hanukkiah").performScrollTo().performClick().assertIsSelected()
         ui.onNodeWithText("Aurora").performScrollTo().performClick().assertIsSelected()
         ui.onNodeWithText("Dates").performScrollTo().performClick()
         ui.onNode(hasText("Clear") and hasAnyAncestor(isDialog())).performClick()
         ui.waitUntil(5_000) {
             ui.onAllNodes(isToggleable() and hasAnyAncestor(isDialog())).fetchSemanticsNodes().isNotEmpty()
         }
+        ui.onNode(hasScrollToKeyAction()).performScrollToKey(SpecialDay.HANUKKAH.name)
+        ui.onNodeWithText("First day of Hanukkah").performClick().assertIsOn()
+        val hanukkah = ui.onNodeWithContentDescription("Effect for First day of Hanukkah")
+        hanukkah.assertTextEquals("Hanukkiah").performClick()
+        ui.onNode(hasText("Lights") and hasAnyAncestor(isPopup())).performScrollTo().performClick()
+        hanukkah.assertTextEquals("Lights")
+        ui.onNode(hasScrollToKeyAction()).performScrollToIndex(0)
+        ui.onNodeWithText("Reset effects for selected dates").performClick()
         ui.onNode(hasScrollToKeyAction()).performScrollToKey(SpecialDay.EID_AL_FITR.name)
         ui.onNodeWithText("Eid al-Fitr").assertIsOff().performClick().assertIsOn()
         ui.onNodeWithContentDescription("Effect for Eid al-Fitr").performClick()
@@ -418,7 +428,8 @@ class ControlsTest {
             assertFalse(state.autoTime)
             assertEquals(1110, state.minutes)
             assertEquals(Occasion.AURORA, state.occasion)
-            assertEquals(mapOf(SpecialDay.EID_AL_FITR to Occasion.KITE), state.specialDays.celebrations)
+            assertEquals(mapOf(SpecialDay.HANUKKAH to Occasion.HANUKKIAH,
+                SpecialDay.EID_AL_FITR to Occasion.KITE), state.specialDays.celebrations)
             assertEquals(.7f, state.snow, .01f)
             val intent = shadowOf(ui.activity).nextStartedActivity
             assertEquals(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER, intent.action)

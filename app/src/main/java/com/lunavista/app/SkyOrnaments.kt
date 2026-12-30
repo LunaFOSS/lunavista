@@ -16,10 +16,11 @@ internal class SkyOrnaments {
             floatArrayOf(0f, .47f, 1f), Shader.TileMode.CLAMP)
     }
     private val path = Path()
+    private val holidays by lazy(LazyThreadSafetyMode.NONE) { HolidayOrnaments() }
     private val spectrum = intArrayOf(0xff645b, 0xffb351, 0xffeb7e, 0x73d990, 0x70bdf9, 0xaaa1ef, 0xdf99f4)
     private val bulbs = intArrayOf(0xffbd62, 0xff8d74, 0x8beed3, 0xffde82, 0x94c6ff, 0xff8d74, 0xffbd62)
 
-    fun draw(c: Canvas, event: Occasion, t: Float, top: Float) {
+    fun draw(c: Canvas, event: Occasion, t: Float, top: Float, cache: SpriteCache?) {
         when (event) {
             Occasion.STAR -> {
                 val span = 12f + 1.5f * sin(t * 1.6f)
@@ -37,7 +38,7 @@ internal class SkyOrnaments {
             Occasion.KITE -> kite(c, t)
             Occasion.LIGHTS -> lights(c, t, top)
             Occasion.BLOSSOM -> blossom(c, t)
-            else -> Unit
+            else -> holidays.draw(c, event, t, top, cache)
         }
     }
 

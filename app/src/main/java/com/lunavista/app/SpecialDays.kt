@@ -12,7 +12,10 @@ import java.util.Locale
 enum class Occasion(val label: String) {
     AUTO("Auto"), NONE("Off"), STAR("Star"), RAINBOW("Rainbow"), FIREWORKS("Fireworks"),
     HEARTS("Hearts"), BATS("Bats"), AURORA("Aurora"), LANTERNS("Lanterns"), KITE("Kite"),
-    LIGHTS("Lights"), BLOSSOM("Blossom");
+    LIGHTS("Lights"), BLOSSOM("Blossom"),
+    HANUKKIAH("Hanukkiah"), KINARA("Kinara"), FANOUS("Fanous"), STAR_LIGHTS("Star lights"),
+    EARTH("Earth"), KOINOBORI("Koinobori"), TWIN_STARS("Star pair"), DOVE("Dove"),
+    MARIGOLDS("Marigolds"), MOON_RABBIT("Moon rabbit"), APPLE("Apple"), MATZAH("Matzah");
 
     val isEffect get() = this != AUTO && this != NONE
 }
@@ -26,28 +29,28 @@ enum class SpecialDay(
     NEW_YEAR("New Year’s Day", Occasion.FIREWORKS, 1, 1),
     VALENTINES("Valentine’s Day", Occasion.HEARTS, 2, 14),
     ST_PATRICKS("St. Patrick’s Day", Occasion.RAINBOW, 3, 17),
-    EARTH_DAY("Earth Day", Occasion.BLOSSOM, 4, 22),
-    CHILDRENS_DAY("Children’s Day in Japan", Occasion.KITE, 5, 5),
+    EARTH_DAY("Earth Day", Occasion.EARTH, 4, 22),
+    CHILDRENS_DAY("Children’s Day in Japan", Occasion.KOINOBORI, 5, 5),
     PRIDE("Pride Day", Occasion.RAINBOW, 6, 28),
     US_INDEPENDENCE("US Independence Day", Occasion.FIREWORKS, 7, 4),
-    TANABATA("Tanabata", Occasion.STAR, 7, 7),
-    PEACE_DAY("International Day of Peace", Occasion.KITE, 9, 21),
+    TANABATA("Tanabata", Occasion.TWIN_STARS, 7, 7),
+    PEACE_DAY("International Day of Peace", Occasion.DOVE, 9, 21),
     HALLOWEEN("Halloween", Occasion.BATS, 10, 31),
-    DAY_OF_THE_DEAD("Día de los Muertos", Occasion.BLOSSOM, 11, 2),
+    DAY_OF_THE_DEAD("Día de los Muertos", Occasion.MARIGOLDS, 11, 2),
     DECEMBER_LIGHTS("December aurora", Occasion.AURORA, 12, 21),
     CHRISTMAS("Christmas", Occasion.STAR, 12, 25),
-    KWANZAA("Kwanzaa begins", Occasion.LIGHTS, 12, 26),
+    KWANZAA("Kwanzaa begins", Occasion.KINARA, 12, 26),
     NEW_YEARS_EVE("New Year’s Eve", Occasion.FIREWORKS, 12, 31),
 
     LUNAR_NEW_YEAR("Lunar New Year", Occasion.LANTERNS, 1, 1, CalendarType.CHINESE),
     LANTERN_FESTIVAL("Lantern Festival", Occasion.LANTERNS, 1, 15, CalendarType.CHINESE),
-    MID_AUTUMN("Mid-Autumn Festival", Occasion.LANTERNS, 8, 15, CalendarType.CHINESE),
-    RAMADAN("First day of Ramadan", Occasion.LIGHTS, 9, 1, CalendarType.ISLAMIC),
-    EID_AL_FITR("Eid al-Fitr", Occasion.LIGHTS, 10, 1, CalendarType.ISLAMIC),
-    EID_AL_ADHA("Eid al-Adha", Occasion.LIGHTS, 12, 10, CalendarType.ISLAMIC),
-    ROSH_HASHANAH("Rosh Hashanah", Occasion.BLOSSOM, 1, 1, CalendarType.HEBREW),
-    HANUKKAH("First day of Hanukkah", Occasion.LIGHTS, 3, 25, CalendarType.HEBREW),
-    PASSOVER("First day of Passover", Occasion.BLOSSOM, 8, 15, CalendarType.HEBREW);
+    MID_AUTUMN("Mid-Autumn Festival", Occasion.MOON_RABBIT, 8, 15, CalendarType.CHINESE),
+    RAMADAN("First day of Ramadan", Occasion.FANOUS, 9, 1, CalendarType.ISLAMIC),
+    EID_AL_FITR("Eid al-Fitr", Occasion.STAR_LIGHTS, 10, 1, CalendarType.ISLAMIC),
+    EID_AL_ADHA("Eid al-Adha", Occasion.STAR_LIGHTS, 12, 10, CalendarType.ISLAMIC),
+    ROSH_HASHANAH("Rosh Hashanah", Occasion.APPLE, 1, 1, CalendarType.HEBREW),
+    HANUKKAH("First day of Hanukkah", Occasion.HANUKKIAH, 3, 25, CalendarType.HEBREW),
+    PASSOVER("First day of Passover", Occasion.MATZAH, 8, 15, CalendarType.HEBREW);
 
     // The picker and all profiles share the next occurrence until it passes.
     // A date before the start of the range needs a fresh lookup after a clock change.
