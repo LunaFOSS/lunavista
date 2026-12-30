@@ -4,7 +4,11 @@ import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.max
 
+private const val SKY_PARALLAX = .045f
+
 internal fun sceneScale(width: Int, height: Int) = max(height / 1000f, width / (WORLD + 340f))
+
+internal fun skyTravel(width: Float) = minOf(width * .15f, max(320f, WORLD - width) * SKY_PARALLAX * .5f)
 
 internal fun travelPixels(width: Int, height: Int): Float {
     val scale = sceneScale(width, height)

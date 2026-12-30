@@ -24,7 +24,6 @@ class VistaScene {
     private val underCloud = Paint(Paint.ANTI_ALIAS_FLAG)
     private val fogPaint = Paint()
     private var rainHaze = 0
-    private val glow = Paint(Paint.ANTI_ALIAS_FLAG)
     private val seasonalEffects = SeasonalEffects()
     private var lastMinute = -1
     private var lastMist = -1f
@@ -48,7 +47,6 @@ class VistaScene {
     }
     private val clouds = particles(239)
     private val weather = Precipitation(random)
-    private val spectrum = intArrayOf(0xff645b, 0xffb351, 0xffeb7e, 0x73d990, 0x70bdf9, 0xaaa1ef, 0xdf99f4)
 
     private fun radial(color: Int, opacity: Int): Shader = RadialGradient(0f, 0f, 1f,
         intArrayOf(color or (opacity shl 24), color or ((opacity * .66f).toInt() shl 24), color),
@@ -87,7 +85,6 @@ class VistaScene {
         underCloud.shader = radial(mix(light.peak, gray, .17f), 163)
         rainHaze = mix(light.haze, gray, .875f)
         fogPaint.shader = linear(180f, 820f, mix(light.haze, gray, .75f), gray)
-        glow.shader = radial(0xffe5a1, 132)
     }
 
     fun draw(canvas: Canvas, settings: VistaSettings, date: LocalDateTime,
@@ -107,7 +104,8 @@ class VistaScene {
         val width = widthPx / scale
         sprites.begin(settings, scale, width, scrubbing, accelerated, panning)
         val left = (WORLD - width) * .5f
-        val offset = (pan.coerceIn(0f, 1f) - .5f) * travelPixels(widthPx, heightPx) / scale
+        val camera = pan.coerceIn(0f, 1f) - .5f
+        val offset = camera * travelPixels(widthPx, heightPx) / scale
         val t = seconds.toFloat()
         val s = settings
         val art = s.art
@@ -137,21 +135,26 @@ class VistaScene {
             canvas.withClip(0f, 0f, width, back) {
                 canvas.drawRect(0f, 0f, width, skyBottom, sky)
                 if (skyBottom < 512f && back > 810f) canvas.drawRect(0f, 810f, width, back, sky)
-                val skyLeft = left + offset * .045f
+                val skyShift = camera * 2f * skyTravel(width)
+                val skyLeft = left + skyShift
                 if (art.stars != StarStyle.NONE && light.starlight > 0f)
                     stars(canvas, width, t, skyLeft, art.stars)
-                if (AccentStyle.AURORA in art.accents && event != Occasion.AURORA)
-                    seasonalEffects.draw(canvas, Occasion.AURORA, width, t, light, sprites)
-                if (AccentStyle.METEORS in art.accents && light.starlight > 0f) meteors(canvas, width, t)
+                // Project all sky artwork from the same origin. The disk occludes distant
+                // effects and the clouds pass in front of both.
+                val aurora = AccentStyle.AURORA in art.accents && event != Occasion.AURORA
+                val shootingStars = AccentStyle.METEORS in art.accents && light.starlight > 0f
+                if (aurora || shootingStars || event != Occasion.NONE) canvas.withTranslation(-skyShift, 0f) {
+                    if (aurora) seasonalEffects.draw(canvas, Occasion.AURORA, width, t, light, sprites)
+                    if (shootingStars) meteors(canvas, width, t)
+                    if (event != Occasion.NONE) seasonalEffects.draw(canvas, event, width, t, light, sprites,
+                        atmosphere.center - left, atmosphere.centerY, atmosphere.diskRadius(art.sky))
+                }
                 atmosphere.disk(canvas, skyLeft, art.sky)
-                if (event == Occasion.RAINBOW) rainbow(canvas, width)
                 if (s.clouds > 0f) when (art.clouds) {
                     CloudStyle.NONE -> Unit
                     CloudStyle.CLASSIC -> clouds(canvas, width, left + offset * .08f, seconds, windSeconds, s)
                     else -> atmosphere.clouds(canvas, width, left + offset * .08f, seconds, windSeconds, s)
                 }
-                if (event == Occasion.STAR) holidayStar(canvas, width, t)
-                seasonalEffects.draw(canvas, event, width, t, light, sprites)
                 land.background(canvas, width, left, offset, s, seconds, windSeconds, atmosphere.center - skyLeft)
                 if (merge) {
                     val a = (fog * .68f * 255f).toInt()
@@ -255,31 +258,6 @@ class VistaScene {
                 else -> c.drawCircle(x, y, .42f + point.size * .64f, paint)
             }
         }
-    }
-
-    private fun holidayStar(c: Canvas, width: Float, t: Float) {
-        val x = width * .60f
-        val y = 146f
-        val span = 12f + 1.5f * sin(t * 1.6f)
-        ellipse(c, x, y, span * 3, span * 3, glow)
-        paint.color = rgb(0xfff7d5)
-        paint.strokeWidth = 1.45f
-        c.drawLine(x - .72f * span, y, x + .72f * span, y, paint)
-        c.drawLine(x, y - span, x, y + span, paint)
-        c.drawCircle(x, y, 3.4f, paint)
-    }
-
-    private fun rainbow(c: Canvas, width: Float) {
-        val radius = min(652f, max(335f, width * .45f))
-        val x = width * .54f
-        val y = radius + 121f
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 5.3f
-        for (i in spectrum.indices) {
-            paint.color = spectrum[i] or 0x55000000
-            c.drawCircle(x, y, radius - i * 5f, paint)
-        }
-        paint.style = Paint.Style.FILL
     }
 
     private fun ellipse(c: Canvas, x: Float, y: Float, rx: Float, ry: Float, p: Paint) {

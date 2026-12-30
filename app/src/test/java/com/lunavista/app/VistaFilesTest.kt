@@ -1,6 +1,7 @@
 package com.lunavista.app
 
 import java.time.DayOfWeek
+import java.time.MonthDay
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -17,6 +18,8 @@ class VistaFilesTest {
             autoTime = false, minutes = 1439, shareDynamicColors = false, colorThreshold = 50,
             staticColor = 0xff0035ab.toInt(), wind = .53f, clouds = 1f, rain = .48f, snow = .73f,
             fog = .012345678f, occasion = Occasion.FIREWORKS, seed = Int.MAX_VALUE,
+            specialDays = SpecialDays(mapOf(SpecialDay.LUNAR_NEW_YEAR to Occasion.KITE),
+                mapOf(MonthDay.of(2, 29) to Occasion.LIGHTS)),
             nearbyTrees = false, distantTrees = false, tilt = true, autoScroll = true,
             animationMode = AnimationMode.ECO, winterBamboo = true)
         for (kind in SceneKind.entries) {
@@ -146,6 +149,11 @@ class VistaFilesTest {
             "staticColor" to "#12345678", "staticColor" to "#-01234", "staticColor" to 123456
         )) reject { put(key, value) }
         reject { remove("seed") }
+        reject { put("specialDays", JSONObject.NULL) }
+        reject { getJSONObject("specialDays").put("--02-30", "STAR") }
+        reject { getJSONObject("specialDays").put("UNKNOWN", "STAR") }
+        reject { getJSONObject("specialDays").put("CHRISTMAS", "AUTO") }
+        reject { getJSONObject("specialDays").put("EID_AL_ADHA", "NONE") }
         reject { getJSONObject("edits").put("UNKNOWN", JSONObject()) }
         fun forest(edit: JSONObject.() -> Unit) = reject {
             getJSONObject("edits").getJSONObject("FOREST").edit()

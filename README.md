@@ -10,7 +10,7 @@ Luna Vista is a live wallpaper for Android 9 (API 28) and later. Pick a landscap
 
 - **Twelve scenes** include a beach, a mountain lake, forested hills, a city waterfront, a desert, a meadow, the Arctic, a lighthouse coast and four Japanese landscapes. Bamboo has a winter setting with snow on the branches and steps.
 - **Individual layers** let you mix trees, peaks, sky colors, clouds, stars, water and foreground details. Start from Signature, Soft or Graphic. Each scene remembers your choices.
-- **Motion and light** follow the hour and wind. Combine birds, petals, fireflies, floating paper lanterns and other effects. Turn on special days for occasional seasonal details.
+- **Motion and light** follow the hour and wind. Combine birds, petals, fireflies, floating paper lanterns and other effects. In **Special days**, choose an effect to keep it on, or use **Auto → Dates** to pick celebrations, change their effects and add your own yearly dates.
 - **Profiles and schedules** let you save wallpapers, rotate through them at chosen times, shuffle daily and transfer settings with a JSON file.
 - **Display controls** include optional dimming, tilt, manual panning and three frame rate modes. Android can use changing sky colors or a single fixed color.
 - **Weather** can be set manually or supplied by [Open-Meteo](https://open-meteo.com/). Location access is optional.
@@ -55,7 +55,11 @@ See [release signing](CONTRIBUTING.md#release-signing) and [GitHub releases](CON
 
 ## About the project
 
-Luna Vista draws its own scenes using Android Canvas. The twilight colors take inspiration from Kaka's Forest Live Wallpaper. The editor is built with Kotlin and Jetpack Compose. OpenAI Codex contributed substantially to development, testing and documentation.
+I used Kaka’s *Forest Live Wallpaper* for years after it was removed from Google Play, carrying a copy from one phone to the next. The way the sky changed color throughout the day and the little surprises that appeared on holidays inspired Luna Vista.
+
+I wanted to bring that changing sky to other landscapes, too. In Luna Vista, you can mix trees, mountains and sky colors to capture the familiar look of *Forest*--but you can also go far, far beyond. From a beach at sunrise to a lantern-lit shrine at dusk, Luna Vista allows you to find a scene that fits you.
+
+Luna Vista draws its own scenes using Android Canvas. The editor is built with Kotlin and Jetpack Compose. OpenAI Codex contributed substantially to development, testing and documentation.
 
 Report reproducible problems through [GitHub Issues](https://github.com/LunaFOSS/lunavista/issues). Please redact location data and personal notifications from screenshots.
 

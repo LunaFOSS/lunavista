@@ -21,19 +21,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import kotlin.random.Random
 
-private val skyChoices = Occasion.entries.map { effect ->
-    effect.label to when (effect) {
-        Occasion.AUTO -> Icons.Rounded.CalendarMonth
-        Occasion.NONE -> Icons.Rounded.Block
-        Occasion.STAR -> Icons.Rounded.AutoAwesome
-        Occasion.RAINBOW -> Icons.Rounded.Looks
-        Occasion.FIREWORKS -> Icons.Rounded.Celebration
-        Occasion.HEARTS -> Icons.Rounded.Favorite
-        Occasion.BATS -> Icons.Rounded.Nightlight
-        Occasion.AURORA -> Icons.Rounded.Waves
-    }
-}
-
 @Composable
 internal fun LandscapePanel(s: VistaSettings, update: (VistaSettings) -> Unit) {
     var editing by rememberSaveable { mutableStateOf(false) }
@@ -137,35 +124,4 @@ private fun FrameRatePicker(selected: AnimationMode, choose: (AnimationMode) -> 
     Text(detail, style = MaterialTheme.typography.bodySmall, color = VistaColors.onSurfaceVariant)
     Text("Battery Saver targets 10 fps. Swipes follow the display’s refresh rate.",
         Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodySmall, color = VistaColors.onSurfaceVariant)
-}
-
-@Composable
-internal fun SkyPanel(s: VistaSettings, update: (VistaSettings) -> Unit) {
-    var calendar by rememberSaveable { mutableStateOf(false) }
-    Group("Special days") {
-        Choices(skyChoices, s.occasion.ordinal, columns = 4) { update(s.copy(occasion = Occasion.entries[it])) }
-        HorizontalDivider(Modifier.padding(top = 12.dp))
-        val caption = when (s.occasion) {
-            Occasion.AUTO -> "Auto follows the calendar. Pick an effect to keep it on."
-            Occasion.NONE -> null
-            else -> "Always on. Auto shows this effect on ${s.occasion.dates}."
-        }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            if (caption == null) Spacer(Modifier.weight(1f))
-            else Text(caption, Modifier.weight(1f).padding(vertical = 8.dp),
-                style = MaterialTheme.typography.bodyMedium, color = VistaColors.onSurfaceVariant)
-            TextButton(onClick = { calendar = !calendar }) {
-                Text("Dates")
-                Icon(if (calendar) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null)
-            }
-        }
-        if (calendar) {
-            for (effect in Occasion.entries.filter { it.dates.isNotEmpty() }) {
-                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                    Text(effect.label, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-                    Text(effect.dates, style = MaterialTheme.typography.bodyMedium, color = VistaColors.onSurfaceVariant)
-                }
-            }
-        }
-    }
 }

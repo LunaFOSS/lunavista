@@ -68,7 +68,7 @@ internal class VistaEditor {
             nearbyTrees = nearbyTrees, distantTrees = distantTrees).withArt(art)
     }
 
-    val calendar by slice { defaults.copy(occasion = occasion) }
+    val calendar by slice { defaults.copy(occasion = occasion, specialDays = specialDays) }
 
     fun select(scene: SceneKind) { current = current.copy(scene = scene) }
 
@@ -91,5 +91,5 @@ internal class VistaEditor {
             distantTrees = s.distantTrees, nearbyTrees = s.nearbyTrees)
     }
 
-    fun setCalendar(s: VistaSettings) { current = current.copy(occasion = s.occasion) }
+    fun setCalendar(s: VistaSettings) { current = current.copy(occasion = s.occasion, specialDays = s.specialDays) }
 }

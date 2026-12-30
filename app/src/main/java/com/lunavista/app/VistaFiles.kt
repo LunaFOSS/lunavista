@@ -4,7 +4,9 @@ import android.util.JsonReader
 import android.util.JsonToken
 import java.io.IOException
 import java.io.StringReader
+import java.time.DateTimeException
 import java.time.DayOfWeek
+import java.time.MonthDay
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -116,6 +118,7 @@ internal object VistaFiles {
             .put("autoTime", s.autoTime)
             .put("minutes", s.minutes)
             .put("occasion", s.occasion.name)
+            .put("specialDays", calendarJson(s.specialDays))
             .put("wind", s.wind)
             .put("clouds", s.clouds)
             .put("rain", s.rain)
@@ -144,6 +147,7 @@ internal object VistaFiles {
             autoTime = obj.field("autoTime"),
             minutes = obj.integer("minutes", 0..1439),
             occasion = obj.option("occasion"),
+            specialDays = if (obj.has("specialDays")) readCalendar(obj.field("specialDays")) else SpecialDays.DEFAULT,
             wind = obj.amount("wind"),
             clouds = obj.amount("clouds"),
             rain = obj.amount("rain"),
@@ -185,6 +189,43 @@ internal object VistaFiles {
         }
         edits.finish()
         return value.copy(scene = scene)
+    }
+
+    // A missing calendar follows the defaults. An empty object explicitly selects no dates.
+    internal fun calendarJson(days: SpecialDays): JSONObject? {
+        if (days == SpecialDays.DEFAULT) return null
+        return JSONObject().apply {
+            for (day in SpecialDay.entries) days.celebrations[day]?.let { put(day.name, it.name) }
+            for ((date, effect) in days.personal.toSortedMap()) put(date.toString(), effect.name)
+        }
+    }
+
+    internal fun loadCalendar(text: String?): SpecialDays {
+        if (text == null) return SpecialDays.DEFAULT
+        return try {
+            readCalendar(JSONObject(text))
+        } catch (_: JSONException) {
+            SpecialDays.DEFAULT
+        } catch (_: IllegalArgumentException) {
+            SpecialDays.DEFAULT
+        }
+    }
+
+    private fun readCalendar(obj: JSONObject): SpecialDays {
+        val celebrations = mutableMapOf<SpecialDay, Occasion>()
+        val personal = mutableMapOf<MonthDay, Occasion>()
+        for (key in obj.keys().asSequence().toList()) {
+            val effect = obj.option<Occasion>(key)
+            if (!effect.isEffect) invalid(key)
+            if (key.startsWith("--")) {
+                val date = try { MonthDay.parse(key) } catch (_: DateTimeException) { invalid(key) }
+                if (date.toString() != key) invalid(key)
+                personal[date] = effect
+            } else {
+                celebrations[SpecialDay.valueOf(key)] = effect
+            }
+        }
+        return SpecialDays(celebrations, personal)
     }
 
     private fun names(values: Set<Enum<*>>) = JSONArray().apply {

@@ -403,13 +403,22 @@ class ControlsTest {
         ui.onNodeWithText("Star").assertIsDisplayed().performClick().assertIsSelected()
         ui.onNodeWithText("Aurora").performScrollTo().performClick().assertIsSelected()
         ui.onNodeWithText("Dates").performScrollTo().performClick()
-        ui.onNodeWithText("December 21").performScrollTo().assertIsDisplayed()
+        ui.onNode(hasText("Clear") and hasAnyAncestor(isDialog())).performClick()
+        ui.waitUntil(5_000) {
+            ui.onAllNodes(isToggleable() and hasAnyAncestor(isDialog())).fetchSemanticsNodes().isNotEmpty()
+        }
+        ui.onNode(hasScrollToKeyAction()).performScrollToKey(SpecialDay.EID_AL_FITR.name)
+        ui.onNodeWithText("Eid al-Fitr").assertIsOff().performClick().assertIsOn()
+        ui.onNodeWithContentDescription("Effect for Eid al-Fitr").performClick()
+        ui.onNode(hasText("Kite") and hasAnyAncestor(isPopup())).performClick()
+        ui.onNode(hasText("Done") and hasAnyAncestor(isDialog())).performClick()
         ui.onNodeWithText("Set wallpaper").performClick()
         ui.runOnIdle {
             val state = VistaSettings.load(ui.activity)
             assertFalse(state.autoTime)
             assertEquals(1110, state.minutes)
             assertEquals(Occasion.AURORA, state.occasion)
+            assertEquals(mapOf(SpecialDay.EID_AL_FITR to Occasion.KITE), state.specialDays.celebrations)
             assertEquals(.7f, state.snow, .01f)
             val intent = shadowOf(ui.activity).nextStartedActivity
             assertEquals(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER, intent.action)

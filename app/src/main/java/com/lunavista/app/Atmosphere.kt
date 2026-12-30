@@ -63,7 +63,8 @@ internal class Atmosphere {
         close()
     }
 
-    private var y = 0f
+    var centerY = 0f
+        private set
     private var radius = 0f
     private var disk = 0
     private var moon = false
@@ -77,7 +78,7 @@ internal class Atmosphere {
         moon = day < .2f
         val warm = 1f - abs(day - .52f) * 1.92f
         // Sun and moon exchange places below the horizon.
-        y = if (moon) 174f + 394f * (1f + altitude) * 1.38f
+        centerY = if (moon) 174f + 394f * (1f + altitude) * 1.38f
             else 147f + 372f * (1f - altitude) * .83f
         radius = if (moon) 36f else 43f + 24f * warm
         origin = WORLD * .5f + 40f + 48f * sin((minutes - 720f) * kotlin.math.PI.toFloat() / 720f)
@@ -93,14 +94,19 @@ internal class Atmosphere {
         cloudShade.color = rgb(low)
     }
 
+    fun diskRadius(style: SkyStyle): Float = when {
+        style == SkyStyle.NONE || centerY > 540f -> 0f
+        style == SkyStyle.STRIPES -> radius * 1.62f
+        style == SkyStyle.SOFT -> radius * 1.14f
+        moon && style == SkyStyle.HALO -> 42f
+        else -> radius
+    }
+
     fun disk(c: Canvas, left: Float, style: SkyStyle) {
-        if (style == SkyStyle.NONE || y > 540f) return
+        val r = diskRadius(style)
+        if (r == 0f) return
+        val y = centerY
         c.withTranslation(origin - left, y) {
-            val r = radius * when (style) {
-                SkyStyle.STRIPES -> 1.62f
-                SkyStyle.SOFT -> 1.14f
-                else -> 1f
-            }
             val alpha = (1f - haze * .78f) * ((540f - y) / 82f).coerceIn(0f, 1f)
             if (style != SkyStyle.STRIPES) {
                 glow.alpha = (alpha * if (moon) 148 else 244).toInt()

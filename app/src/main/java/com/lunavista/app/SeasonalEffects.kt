@@ -6,35 +6,12 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.os.Build
 import androidx.core.graphics.withTranslation
-import java.time.LocalDate
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
-
-enum class Occasion(val label: String, val dates: String) {
-    AUTO("Auto", ""),
-    NONE("Off", ""),
-    STAR("Star", "December 25"),
-    RAINBOW("Rainbow", "March 17"),
-    FIREWORKS("Fireworks", "Jan 1, July 4, Dec 31"),
-    HEARTS("Hearts", "February 14"),
-    BATS("Bats", "October 31"),
-    AURORA("Aurora", "December 21");
-
-    companion object {
-        fun forDate(date: LocalDate): Occasion = when (date.monthValue * 100 + date.dayOfMonth) {
-            101, 704, 1231 -> FIREWORKS
-            214 -> HEARTS
-            317 -> RAINBOW
-            1031 -> BATS
-            1221 -> AURORA
-            1225 -> STAR
-            else -> NONE
-        }
-    }
-}
 
 /** Sky details share the landscape's 1000-unit vertical scale. Each scene owns its paths. */
 internal class SeasonalEffects {
@@ -44,6 +21,7 @@ internal class SeasonalEffects {
         strokeWidth = .72f
     }
     private val shape = Path()
+    private val ornaments by lazy(LazyThreadSafetyMode.NONE) { SkyOrnaments() }
     private val heart = Path().apply {
         moveTo(0f, -4f)
         cubicTo(-4f, -12f, -16f, -4f, 0f, 8f)
@@ -62,38 +40,64 @@ internal class SeasonalEffects {
     private val sampling = FloatArray(strip.size)
 
     fun draw(c: Canvas, event: Occasion, width: Float, t: Float, daylight: Daylight,
-             cache: SpriteCache? = null) {
+             cache: SpriteCache? = null, diskX: Float = 0f, diskY: Float = 0f, radius: Float = 0f) {
         val night = daylight.starlight
         when (event) {
             Occasion.FIREWORKS -> {
+                // Reserve the whole flight, from the launch trail to the last spark.
+                val obstacle = radius > 0f && diskY - radius < 390f
+                val left = if (obstacle) diskX - radius - 10f else width
+                val right = if (obstacle) diskX + radius + 10f else 0f
                 val cached = cache?.accelerated == true &&
                     sparks.draw(c, cache, cache.scale.coerceIn(1.5f, 4f), { target, slot ->
                         ink.color = -1
                         ink.strokeWidth = 1.3f
                         if (slot == 0) target.drawLine(-5f, 0f, 5f, 0f, ink)
                         else target.drawCircle(0f, 0f, 1.4f, ink)
-                    }) { fireworks(c, width, t, night, this) }
-                if (!cached) fireworks(c, width, t, night, null)
+                    }) { fireworks(c, width, left, right, t, night, this) }
+                if (!cached) fireworks(c, width, left, right, t, night, null)
             }
-            Occasion.HEARTS -> {
-                val x = width * .55f + 14f * sin(.36f * t)
-                val y = 154f + 7f * sin(.83f * t)
-                drawHeart(c, x - 12f, y, 1.55f, -11f, mix(0xd33e6c, 0xff7396, night))
-                drawHeart(c, x + 12f, y - 10f + 4f * sin(t), 1.05f, 12f, mix(0xf46888, 0xffb3bb, night))
-            }
-            Occasion.BATS -> bats(c, width, t, night)
+            Occasion.BATS -> bats(c, width, t, night, diskX, diskY, radius)
+            Occasion.RAINBOW -> ornaments.rainbow(c, width)
             Occasion.AURORA -> {
                 curtain(c, width, t, 117f, 0xbaa7ff, night, violet, cache)
                 curtain(c, width, t + 8f, 174f, 0x58f8ce, night, green, cache)
             }
-            else -> Unit
+            Occasion.AUTO, Occasion.NONE -> Unit
+            else -> {
+                // Stay left of the entire solar and lunar paths. Reserve both ends of a
+                // swipe and the full animated envelope, including the star's halo.
+                val x = width * .25f
+                val scale = ((x - skyTravel(width)) / 50f).coerceIn(.2f, 1f)
+                c.withTranslation(x, 106f) {
+                    c.scale(scale, scale)
+                    if (event == Occasion.HEARTS) {
+                        val drift = 14f * sin(.36f * t)
+                        val y = 7f * sin(.83f * t)
+                        drawHeart(c, drift - 12f, y, 1.55f, -11f, mix(0xd33e6c, 0xff7396, night))
+                        drawHeart(c, drift + 12f, y - 10f + 4f * sin(t), 1.05f, 12f, mix(0xf46888, 0xffb3bb, night))
+                    } else ornaments.draw(c, event, t, -111f / scale)
+                }
+            }
         }
     }
 
-    private fun fireworks(c: Canvas, width: Float, t: Float, night: Float, batch: SpriteBatch?) {
-        burst(c, width * .30f, 155f, (t + 1.2f) % 6f, mix(0xbd4556, 0xff947d, night), batch)
-        burst(c, width * .68f, 118f, (t + 5.2f) % 6f, mix(0x6651c7, 0xc499ff, night), batch)
-        burst(c, width * .50f, 184f, (t + 3.2f) % 6f, mix(0xce7a1a, 0xffdb8a, night), batch)
+    private fun fireworks(c: Canvas, width: Float, left: Float, right: Float,
+                          t: Float, night: Float, batch: SpriteBatch?) {
+        val edge = skyTravel(width) + 5f
+        val end = width - edge
+        val leftEnd = minOf(left, end)
+        val rightStart = maxOf(right, edge)
+        // A large striped sun can leave too little space on one side of a phone.
+        // Launch from the wider opening and stagger the heights in that case.
+        val useRight = leftEnd - edge < 48f && end - rightStart > leftEnd - edge
+        val useLeft = end - rightStart < 48f && !useRight
+        val start = if (useRight) rightStart else edge
+        val stop = if (useRight) end else leftEnd
+        burst(c, start, stop, width * .30f, 155f, (t + 1.2f) % 6f, mix(0xbd4556, 0xff947d, night), batch)
+        burst(c, if (useLeft) edge else rightStart, if (useLeft) leftEnd else end, width * .68f, 96f,
+            (t + 5.2f) % 6f, mix(0x6651c7, 0xc499ff, night), batch)
+        burst(c, start, stop, width * .50f, 204f, (t + 3.2f) % 6f, mix(0xce7a1a, 0xffdb8a, night), batch)
     }
 
     private fun drawHeart(c: Canvas, x: Float, y: Float, scale: Float, tilt: Float, color: Int) {
@@ -108,12 +112,16 @@ internal class SeasonalEffects {
     }
 
     // A short rising ember, then decelerating sparks with a shared gravitational drop.
-    private fun burst(c: Canvas, x: Float, y: Float, age: Float, color: Int, batch: SpriteBatch?) {
-        if (age >= 2.9f) return
+    private fun burst(c: Canvas, start: Float, end: Float, target: Float, y: Float,
+                      age: Float, color: Int, batch: SpriteBatch?) {
+        if (age >= 2.9f || end <= start) return
+        val span = minOf(60f, (end - start) * .5f)
+        val x = maxOf(start + span, minOf(target, end - span))
+        val scale = span / 60f
         ink.color = rgb(color)
         if (age < .7f) {
             val remaining = 1f - age / .7f
-            val top = y + 177f * remaining * remaining
+            val top = y + 160f * remaining * remaining
             ink.strokeWidth = 1.4f
             ink.alpha = 150
             c.drawLine(x, top, x, top + 18f * remaining, ink)
@@ -121,8 +129,8 @@ internal class SeasonalEffects {
             return
         }
         val u = (age - .7f) / 2.2f
-        val expansion = 1f - (1f - u) * (1f - u) * (1f - u)
-        val drop = 43f * u * u
+        val expansion = scale * (1f - (1f - u) * (1f - u) * (1f - u))
+        val drop = scale * 43f * u * u
         val stroke = 1.65f - .75f * u
         if (batch == null) ink.strokeWidth = stroke
         for (i in rayX.indices) {
@@ -151,13 +159,18 @@ internal class SeasonalEffects {
         }
     }
 
-    private fun bats(c: Canvas, width: Float, t: Float, night: Float) {
+    private fun bats(c: Canvas, width: Float, t: Float, night: Float,
+                     diskX: Float, diskY: Float, radius: Float) {
         ink.color = 0xee211932.toInt()
         outline.color = 0xaba9e3 or ((124 * night).toInt() shl 24)
+        val margin = skyTravel(width) + 22f
+        val span = width + 2f * margin
         for (i in 0..4) {
-            val span = width + 56f
-            val x = (span * (.14f + i * .175f) + t * (44f + 4f * i)) % span - 28f
-            val y = 143f + sin(t * 1.2f + i * 2.7f) * 14f + sin(i * 4f) * 37f
+            val x = (span * (.14f + i * .175f) + t * (44f + 4f * i)) % span - margin
+            val flight = 143f + sin(t * 1.2f + i * 2.7f) * 14f + sin(i * 4f) * 37f
+            val approach = if (radius == 0f) 0f else
+                ((radius + 118f - abs(x - diskX)) / 96f).coerceIn(0f, 1f)
+            val y = flight - (flight - (diskY - radius - 24f)).coerceAtLeast(0f) * approach * approach * (3f - 2f * approach)
             val beat = sin(t * (12f + i) + i * 2.3f)
             val size = .72f + .16f * (i % 3)
             c.withTranslation(x, y) {
@@ -211,10 +224,10 @@ internal class SeasonalEffects {
 
     private fun curtain(c: Canvas, width: Float, t: Float, baseline: Float, color: Int, night: Float,
                         sheet: Sprite, cache: SpriteCache?) {
-        val dx = (width + 120f) / edge.lastIndex
+        val dx = (width + 200f) / edge.lastIndex
         val frequency = 5.7f / width.coerceIn(400f, 1050f)
         for (i in edge.indices) {
-            val x = dx * i - 60f
+            val x = dx * i - 100f
             val phase = x * frequency + .28f * t
             edge[i] = baseline + 24f * sin(phase) + 8f * sin(phase * 2.6f - .5f * t)
         }
@@ -224,7 +237,7 @@ internal class SeasonalEffects {
                 // The steepest wave has slope (24 + 8 * 2.6) * 5.7 / 400,
                 // inside the -2/3 .. +2/3 range represented by the texture.
                 for (i in edge.indices) {
-                    val x = dx * i - 60f
+                    val x = dx * i - 100f
                     val j = 4 * i
                     strip[j] = x
                     strip[j + 1] = edge[i]
@@ -245,9 +258,9 @@ internal class SeasonalEffects {
         }
         // Draw individual bands when the textured mesh or its cached gradient is unavailable.
         shape.rewind()
-        shape.moveTo(-60f, edge[0])
-        for (i in 1..edge.lastIndex) shape.lineTo(dx * i - 60f, edge[i])
-        for (i in edge.lastIndex downTo 0) shape.lineTo(dx * i - 60f, edge[i] - 21f)
+        shape.moveTo(-100f, edge[0])
+        for (i in 1..edge.lastIndex) shape.lineTo(dx * i - 100f, edge[i])
+        for (i in edge.lastIndex downTo 0) shape.lineTo(dx * i - 100f, edge[i] - 21f)
         shape.close()
         c.withTranslation(0f, 0f) {
             for (i in 0 until 27) {

@@ -29,6 +29,7 @@ data class VistaSettings(
     val snow: Float = 0f,
     val fog: Float = 0f,
     val occasion: Occasion = Occasion.AUTO,
+    val specialDays: SpecialDays = SpecialDays.DEFAULT,
     val seed: Int = DEFAULT_SEED,
     val scene: SceneKind = SceneKind.BEACH,
     private val edits: Map<SceneKind, Art> = emptyMap(),
@@ -72,7 +73,7 @@ data class VistaSettings(
     } else minutes.toFloat()
 
     fun event(now: LocalDateTime): Occasion =
-        if (occasion == Occasion.AUTO) Occasion.forDate(now.toLocalDate()) else occasion
+        if (occasion == Occasion.AUTO) specialDays.effectOn(now.toLocalDate()) else occasion
 
     internal fun writeTo(editor: SharedPreferences.Editor) = with(editor) {
         putBoolean("autoTime", autoTime)
@@ -86,6 +87,7 @@ data class VistaSettings(
         putFloat("snow", snow.coerceIn(0f, 1f))
         putFloat("fog", fog.coerceIn(0f, 1f))
         putString("occasion", occasion.name)
+        putString("specialDays", VistaFiles.calendarJson(specialDays)?.toString())
         putInt("seed", seed)
         putString("scene", scene.name)
         putBoolean("distantTrees", distantTrees)
@@ -177,6 +179,7 @@ data class VistaSettings(
                 snow = amount("snow", defaults.snow),
                 fog = amount("fog", defaults.fog),
                 occasion = option("occasion", defaults.occasion),
+                specialDays = VistaFiles.loadCalendar(getString("specialDays", null)),
                 seed = getInt("seed", defaults.seed),
                 scene = option("scene", defaults.scene),
                 edits = saved,
